@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-//! Keeps the records of a `rattle-store` in files.
+//! Keeps the records of a `rattle-framework-store` in files.
 //!
 //! ```rust
 //! let store = Store::new(Files::open(Path::new("data"))?);

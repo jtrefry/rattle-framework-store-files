@@ -3,7 +3,7 @@
 - **Before you change anything, read the [framework goals](https://github.com/jtrefry/rattle-framework/blob/main/docs/goals.md) and [how the libraries fit together](https://github.com/jtrefry/rattle-framework/blob/main/docs/dependencies.md).** If a change works against them, stop and raise it.
 - Follow the [rules for every library](https://github.com/jtrefry/rattle-framework/blob/main/AGENTS.md).
 - Its one job: records in files. Anything else belongs in another library.
-- It may be built on `rattle-store`, `rattle-json`, `rattle-base`, and nothing else.
+- It may be built on `rattle-framework-store`, `rattle-framework-json`, `rattle-framework-base`, and nothing else.
 - `src/pretend.rt` is a disk that forgets what was not made safe. A new step in a save must pass on it, with the program stopped before and after.
 - `scripts/test_crash.sh` kills a real program again and again. CI runs it.
 - `README.md` shows `examples/notes.rt`. CI fails if they differ.
