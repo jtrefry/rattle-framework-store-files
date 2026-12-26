@@ -12,9 +12,9 @@ rattle_library(
     ],
     deps = [
         "@rattle//library/std",
-        "@rattle_base//:base",
-        "@rattle_json//:json",
-        "@rattle_store//:store",
+        "@rattle_framework_base//:base",
+        "@rattle_framework_json//:json",
+        "@rattle_framework_store//:store",
     ],
 )
 
@@ -36,8 +36,8 @@ rattle_binary(
     deps = [
         ":store_files",
         "@rattle//library/std",
-        "@rattle_base//:base",
-        "@rattle_store//:store",
+        "@rattle_framework_base//:base",
+        "@rattle_framework_store//:store",
     ],
 )
 
@@ -50,7 +50,7 @@ rattle_binary(
     deps = [
         ":store_files",
         "@rattle//library/std",
-        "@rattle_base//:base",
-        "@rattle_store//:store",
+        "@rattle_framework_base//:base",
+        "@rattle_framework_store//:store",
     ],
 )
