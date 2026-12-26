@@ -1,15 +1,15 @@
 <p align="center">
-  <img src="docs/brand/banner.jpg" width="100%" alt="rattle-store-files: Keep your data in plain files. Safe even if the power goes out. The picture is of Sunmeadow, a golden rattlesnake in a meadow of yellow flowers.">
+  <img src="docs/brand/banner.jpg" width="100%" alt="rattle-framework-store-files: Keep your data in plain files. Safe even if the power goes out. The picture is of Sunmeadow, a golden rattlesnake in a meadow of yellow flowers.">
 </p>
 
-<h1 align="center">rattle-store-files</h1>
+<h1 align="center">rattle-framework-store-files</h1>
 
 <p align="center">
   <b>Keeps the data of your <a href="https://github.com/anthropics/rattle">Rattle</a> app in plain files, even through a crash or a power cut.</b>
 </p>
 
 <p align="center">
-  <a href="https://github.com/jtrefry/rattle-store-files/actions/workflows/test.yml"><img src="https://github.com/jtrefry/rattle-store-files/actions/workflows/test.yml/badge.svg?branch=main" alt="Tests"></a>
+  <a href="https://github.com/jtrefry/rattle-framework-store-files/actions/workflows/test.yml"><img src="https://github.com/jtrefry/rattle-framework-store-files/actions/workflows/test.yml/badge.svg?branch=main" alt="Tests"></a>
   <img src="https://img.shields.io/badge/never_panics-proved-12a071" alt="Never panics: proved">
   <img src="https://img.shields.io/badge/status-research_preview-orange" alt="Status: research preview">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
@@ -21,9 +21,9 @@
 
 ## The design
 
-Each record is one JSON file in a folder on your server. Your app reads and writes them through [rattle-store](https://github.com/jtrefry/rattle-store), and this library makes sure that the files are always complete and up to date.
+Each record is one JSON file in a folder on your server. Your app reads and writes them through [rattle-framework-store](https://github.com/jtrefry/rattle-framework-store), and this library makes sure that the files are always complete and up to date.
 
-**Building an app?** Start with a framework: [rattle-web](https://github.com/jtrefry/rattle-web) for websites, or [rattle-tiny-api](https://github.com/jtrefry/rattle-tiny-api) for JSON APIs. You can add this library to either one.
+**Building an app?** Start with a framework: [rattle-framework-web](https://github.com/jtrefry/rattle-framework-web) for websites, or [rattle-framework-api](https://github.com/jtrefry/rattle-framework-api) for JSON APIs. You can add this library to either one.
 
 ## Why it is built this way
 
@@ -108,11 +108,11 @@ If you set up your app by hand, add this to `MODULE.bazel`, and add `@rattle_fra
 bazel_dep(name = "rattle_framework_store_files")
 local_path_override(
     module_name = "rattle_framework_store_files",
-    path = "../rattle-store-files",
+    path = "../rattle-framework-store-files",
 )
 ```
 
-Rattle does not have a package registry yet, so your app has to list the folder of every library it uses. Add entries for `rattle-base`, `rattle-json` and `rattle-store` in the same way.
+Rattle does not have a package registry yet, so your app has to list the folder of every library it uses. Add entries for `rattle-framework-base`, `rattle-framework-json` and `rattle-framework-store` in the same way.
 
 ## See it in a real game
 

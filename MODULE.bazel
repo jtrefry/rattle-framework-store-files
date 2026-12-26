@@ -11,17 +11,17 @@ local_path_override(
 bazel_dep(name = "rattle_framework_base")
 local_path_override(
     module_name = "rattle_framework_base",
-    path = "../rattle-base",
+    path = "../rattle-framework-base",
 )
 
 bazel_dep(name = "rattle_framework_json")
 local_path_override(
     module_name = "rattle_framework_json",
-    path = "../rattle-json",
+    path = "../rattle-framework-json",
 )
 
 bazel_dep(name = "rattle_framework_store")
 local_path_override(
     module_name = "rattle_framework_store",
-    path = "../rattle-store",
+    path = "../rattle-framework-store",
 )
