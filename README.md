@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="docs/brand/banner.jpg" width="100%" alt="rattle-store-files: Records in plain files. Built to survive a power cut. The picture is of Sunmeadow, a golden rattlesnake in a meadow of yellow flowers.">
+  <img src="docs/brand/banner.jpg" width="100%" alt="rattle-store-files: Keep your data in plain files. Safe even if the power goes out. The picture is of Sunmeadow, a golden rattlesnake in a meadow of yellow flowers.">
 </p>
 
 <h1 align="center">rattle-store-files</h1>
 
 <p align="center">
-  <b>Records in plain files for <a href="https://github.com/anthropics/rattle">Rattle</a>, built to survive a crash and a power cut.</b>
+  <b>Keeps the data of your <a href="https://github.com/anthropics/rattle">Rattle</a> app in plain files, even through a crash or a power cut.</b>
 </p>
 
 <p align="center">
