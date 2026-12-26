@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: MIT
+
+use std::collections::BTreeMap;
+use std::io;
+
+use store::{check, Folder, Key, Storage};
+
+use crate::pretend::Pretend;
+use crate::Files;
+
+fn key(path: &str) -> Key {
+    let mut folder = Folder::root();
+    let (folders, name) = path.rsplit_once('/').map_or((None, path), |(folders, name)| (Some(folders), name));
+    for each in folders.into_iter().flat_map(|all| all.split('/')) {
+        folder = folder.folder(each).unwrap();
+    }
+    folder.key(name).unwrap()
+}
+
+type Records = BTreeMap<&'static str, String>;
+const ALL: [&str; 4] = ["a", "b", "f/c", "f/g/d"];
+
+fn records(files: &Files<Pretend>) -> Records {
+    ALL.iter().filter_map(|path| Some((*path, files.load(&key(path)).unwrap()?))).collect()
+}
+
+/// Saves of several records and of one, in old and new folders, with removals.
+fn saves() -> Vec<Vec<(&'static str, Option<&'static str>)>> {
+    vec![
+        vec![("a", Some("1")), ("b", Some("1"))],
+        vec![("a", Some("2")), ("b", None), ("f/c", Some("2")), ("f/g/d", Some("2"))],
+        vec![("a", Some("3"))],
+        vec![("f/g/d", None), ("b", Some("4"))],
+        vec![("f/c", None)],
+        vec![("f/g/d", Some("6"))],
+        vec![("a", Some("7")), ("f/g/d", Some("7")), ("b", Some("7"))],
+    ]
+}
+
+/// Every state that the records pass through, first to last.
+fn states() -> Vec<Records> {
+    let mut all = vec![Records::new()];
+    for save in saves() {
+        let mut next = all.last().unwrap().clone();
+        for (path, text) in save {
+            match text {
+                Some(text) => next.insert(path, text.to_string()),
+                None => next.remove(path),
+            };
+        }
+        all.push(next);
+    }
+    all
+}
+
+/// Save until the program dies, and say how many saves were confirmed.
+fn run(disk: &Pretend, from: usize) -> usize {
+    let Ok(files) = Files::on(disk.clone()) else {
+        return from;
+    };
+    for (index, save) in saves().into_iter().enumerate().skip(from) {
+        let writes: Vec<(Key, Option<String>)> = save.into_iter().map(|(path, text)| (key(path), text.map(str::to_string))).collect();
+        match files.save(&[], &writes) {
+            Ok(saved) => assert!(saved),
+            Err(_) => return index,
+        }
+    }
+    saves().len()
+}
+
+/// Die at every step, lose every mix of what was not safe, and look.
+#[test]
+fn no_crash_or_power_cut_leaves_half_a_save() {
+    let whole = Pretend::default();
+    assert_eq!(run(&whole, 0), saves().len());
+    let steps = whole.0.lock().steps;
+    let states = states();
+    let mut tried = 0;
+    let mut finished_later = 0;
+    for dies_at in 0..=steps {
+        let disk = Pretend::default();
+        disk.0.lock().dies_at = Some(dies_at);
+        let confirmed = run(&disk, 0);
+        let mixes = 1u32 << disk.0.lock().waiting().min(12);
+        for kept in 0..=mixes {
+            let after = disk.after(kept < mixes, kept);
+            let files = Files::on(after.clone()).unwrap();
+            let now = records(&files);
+            let next = states.get(confirmed + 1);
+            assert!(now == states[confirmed] || Some(&now) == next, "died at {dies_at}, kept {kept:b}: {now:?} after {confirmed}");
+            finished_later += usize::from(now != states[confirmed]);
+            tried += 1;
+            // What it answered stays, whatever happens next.
+            for later in [0, u32::MAX] {
+                assert_eq!(records(&Files::on(after.after(true, later)).unwrap()), now);
+            }
+        }
+    }
+    println!("{steps} steps, {tried} crashes, {finished_later} finished by the next program");
+    assert!(finished_later > 0);
+}
+
+/// The program dies, its next one goes on, and then the power is cut.
+#[test]
+fn an_old_plan_never_comes_back() {
+    let whole = Pretend::default();
+    run(&whole, 0);
+    let steps = whole.0.lock().steps;
+    let states = states();
+    let mut tried = 0;
+    for dies_at in 0..=steps {
+        let disk = Pretend::default();
+        disk.0.lock().dies_at = Some(dies_at);
+        let confirmed = run(&disk, 0);
+        let second = disk.after(false, 0);
+        // The save that was cut short is tried again, with those after it.
+        assert_eq!(run(&second, confirmed), saves().len());
+        let mixes = 1u32 << second.0.lock().waiting().min(12);
+        for kept in 0..mixes {
+            assert_eq!(&records(&Files::on(second.after(true, kept)).unwrap()), states.last().unwrap(), "died at {dies_at}, kept {kept:b}");
+            tried += 1;
+        }
+    }
+    println!("{tried} power cuts after a restart");
+}
+
+#[test]
+fn a_save_that_fails_in_a_running_program_is_finished_first() {
+    let states = states();
+    for dies_at in 0..60 {
+        let disk = Pretend::default();
+        let files = Files::on(disk.clone()).unwrap();
+        files.save(&[], &[(key("a"), Some("1".to_string())), (key("b"), Some("1".to_string()))]).unwrap();
+        disk.0.lock().steps = 0;
+        disk.0.lock().dies_at = Some(dies_at);
+        let writes = [(key("a"), Some("2".to_string())), (key("b"), None), (key("f/c"), Some("2".to_string())), (key("f/g/d"), Some("2".to_string()))];
+        let saved = files.save(&[], &writes);
+        disk.0.lock().dies_at = None;
+        let now = records(&files);
+        assert!(now == states[2] || (saved.is_err() && now == states[1]), "failed at {dies_at}: {now:?}");
+    }
+}
+
+#[test]
+fn files_do_what_storage_must() {
+    let space = Folder::root().folder("t").unwrap();
+    check(&Files::on(Pretend::default()).unwrap(), &space).unwrap();
+    let root = std::env::temp_dir().join(format!("store-files-{}", std::process::id()));
+    let files = Files::open(&root).unwrap();
+    check(&files, &space).unwrap();
+    assert_eq!(Files::open(&root).err().unwrap().kind(), io::ErrorKind::WouldBlock, "two may not have it open");
+    drop(files);
+    let again = Files::open(&root).unwrap();
+    assert_eq!(again.load(&space.key("ana").unwrap()).unwrap().as_deref(), Some("same name"));
+    drop(again);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn a_plan_that_cannot_be_read_stops_the_start() {
+    let disk = Pretend::default();
+    disk.0.lock().files.insert("save.plan".to_string(), "[[1]]".to_string());
+    assert_eq!(Files::on(disk).err().unwrap().kind(), io::ErrorKind::InvalidData);
+}

@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: MIT
+
+//! One file for each record.
+//!
+//! The record `notes/ana/1` is the file `notes+/ana+/1`. No name has a `+` or
+//! a `.`, so a folder never hides a record, and a file with either is not one.
+//!
+//! One record is saved by moving a finished file into place. Several are first
+//! written together in [`PLAN`]. Once that has its name, the save has
+//! happened, and whoever opens the folder next finishes it.
+
+use std::fs::{self, File, TryLockError};
+use std::io;
+use std::path::Path;
+
+use base::Mutex;
+use json::Value;
+use store::{Folder, Key, Storage};
+
+use crate::disk::{Disk, RealDisk};
+
+/// The writes of a save that has happened, but may not be finished.
+const PLAN: &str = "save.plan";
+const NEW_PLAN: &str = "save.plan.new";
+/// Locked by the program that has the folder open. The lock ends with it.
+const LOCK: &str = "store.lock";
+
+/// Records in files. Only one program can have a folder open.
+pub struct Files<D = RealDisk> {
+    disk: D,
+    /// Whether a save may have stopped half way.
+    unfinished: Mutex<bool>,
+    /// Keeps other programs out until this is dropped.
+    _lock: Option<File>,
+}
+
+type Writes = Vec<(String, Option<String>)>;
+
+/// The folders that a record is in, outermost first, and its file.
+fn place(path: &str) -> (Vec<String>, String) {
+    let mut folders = Vec::new();
+    let mut at = String::new();
+    let mut parts = path.split('/').peekable();
+    while let Some(part) = parts.next() {
+        at.push_str(part);
+        if parts.peek().is_none() {
+            break;
+        }
+        at.push('+');
+        folders.push(at.clone());
+        at.push('/');
+    }
+    (folders, at)
+}
+
+fn is_record(name: &str) -> bool {
+    Folder::root().key(name).is_ok()
+}
+
+fn bad_plan() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, "save.plan cannot be read")
+}
+
+fn plan_text(writes: &Writes) -> io::Result<String> {
+    let all = writes.iter().map(|(path, text)| {
+        let text = match text {
+            Some(text) => Value::String(text.clone()),
+            None => Value::Null,
+        };
+        Value::Array(vec![Value::String(path.clone()), text])
+    });
+    json::to_string(&Value::Array(all.collect())).map_err(|_| bad_plan())
+}
+
+fn parse_plan(text: &str) -> io::Result<Writes> {
+    let Ok(Value::Array(all)) = json::from_slice(text.as_bytes()) else {
+        return Err(bad_plan());
+    };
+    let mut writes = Vec::new();
+    for each in all {
+        match each {
+            Value::Array(pair) => match pair.as_slice() {
+                [Value::String(path), Value::String(text)] => writes.push((path.clone(), Some(text.clone()))),
+                [Value::String(path), Value::Null] => writes.push((path.clone(), None)),
+                _ => return Err(bad_plan()),
+            },
+            _ => return Err(bad_plan()),
+        }
+    }
+    Ok(writes)
+}
+
+impl Files {
+    /// Open or make the folder `root`. While another program has it open, this
+    /// is an error of the kind [`WouldBlock`](io::ErrorKind::WouldBlock).
+    pub fn open(root: &Path) -> io::Result<Files> {
+        fs::create_dir_all(root)?;
+        let lock = File::create(root.join(LOCK))?;
+        match lock.try_lock() {
+            Ok(()) => {}
+            Err(TryLockError::WouldBlock) => {
+                return Err(io::Error::new(io::ErrorKind::WouldBlock, "another program has this folder of records open"));
+            }
+            Err(TryLockError::Error(error)) => return Err(error),
+        }
+        let mut files = Files::on(RealDisk(root.to_path_buf()))?;
+        files._lock = Some(lock);
+        Ok(files)
+    }
+}
+
+impl<D: Disk> Files<D> {
+    /// Keep records on `disk`, and finish what a crash cut short.
+    pub fn on(disk: D) -> io::Result<Files<D>> {
+        let files = Files { disk, unfinished: Mutex::new(false), _lock: None };
+        files.recover()?;
+        Ok(files)
+    }
+
+    /// Finish what was cut short, and make all that can be read here safe from
+    /// a power cut before anybody reads it.
+    fn recover(&self) -> io::Result<()> {
+        self.finish()?;
+        let mut folders = vec![String::new()];
+        while let Some(folder) = folders.pop() {
+            self.disk.keep_names(&folder)?;
+            for name in self.disk.names(&folder)? {
+                if name.strip_suffix('+').is_some_and(is_record) {
+                    folders.push(format!("{folder}{name}/"));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Finish the save that [`PLAN`] holds, if there is one.
+    fn finish(&self) -> io::Result<()> {
+        if let Some(text) = self.disk.read(PLAN)? {
+            for (path, text) in parse_plan(&text)?.iter() {
+                self.write(path, text.as_deref())?;
+            }
+            self.disk.remove(PLAN)?;
+        }
+        // Even with no plan here: the program before may have removed one, and
+        // a power cut could bring it back over what is saved from now on.
+        self.disk.keep_names("")
+    }
+
+    /// Write or remove one record, safe from a power cut.
+    fn write(&self, path: &str, text: Option<&str>) -> io::Result<()> {
+        let (folders, file) = place(path);
+        match text {
+            Some(text) => {
+                for folder in folders.iter() {
+                    self.disk.make_folder(folder)?;
+                }
+                let new = format!("{file}.new");
+                self.disk.write(&new, text)?;
+                self.disk.rename(&new, &file)?;
+            }
+            None if self.disk.read(&file)?.is_none() => return Ok(()),
+            None => self.disk.remove(&file)?,
+        }
+        for folder in folders.iter().rev() {
+            self.disk.keep_names(folder)?;
+        }
+        self.disk.keep_names("")
+    }
+
+    fn write_all(&self, writes: &[(Key, Option<String>)]) -> io::Result<()> {
+        if let [(key, text)] = writes {
+            return self.write(key.path(), text.as_deref());
+        }
+        let writes: Writes = writes.iter().map(|(key, text)| (key.path().to_string(), text.clone())).collect();
+        self.disk.write(NEW_PLAN, &plan_text(&writes)?)?;
+        self.disk.rename(NEW_PLAN, PLAN)?;
+        self.disk.keep_names("")?;
+        self.finish()
+    }
+}
+
+impl<D: Disk> Storage for Files<D> {
+    fn load(&self, key: &Key) -> io::Result<Option<String>> {
+        let mut unfinished = self.unfinished.lock();
+        if *unfinished {
+            self.recover()?;
+            *unfinished = false;
+        }
+        self.disk.read(&place(key.path()).1)
+    }
+
+    fn list(&self, folder: &Folder, after: &str, limit: usize) -> io::Result<Vec<(String, String)>> {
+        let mut unfinished = self.unfinished.lock();
+        if *unfinished {
+            self.recover()?;
+            *unfinished = false;
+        }
+        let inside = place(folder.path()).1;
+        let mut names = self.disk.names(&inside)?;
+        names.retain(|name| is_record(name) && name.as_str() > after);
+        names.sort_unstable();
+        names.truncate(limit);
+        let mut all = Vec::new();
+        for name in names {
+            if let Some(text) = self.disk.read(&format!("{inside}{name}"))? {
+                all.push((name, text));
+            }
+        }
+        Ok(all)
+    }
+
+    fn save(&self, read: &[(Key, Option<String>)], writes: &[(Key, Option<String>)]) -> io::Result<bool> {
+        let mut unfinished = self.unfinished.lock();
+        if *unfinished {
+            self.recover()?;
+            *unfinished = false;
+        }
+        for (key, text) in read.iter() {
+            if self.disk.read(&place(key.path()).1)? != *text {
+                return Ok(false);
+            }
+        }
+        if !writes.is_empty() {
+            *unfinished = true;
+            self.write_all(writes)?;
+            *unfinished = false;
+        }
+        Ok(true)
+    }
+}

@@ -2,7 +2,9 @@
 
 - **Before you change anything, read the [framework goals](https://github.com/jtrefry/rattle-framework/blob/main/docs/goals.md) and [how the libraries fit together](https://github.com/jtrefry/rattle-framework/blob/main/docs/dependencies.md).** If a change works against them, stop and raise it.
 - Follow the [rules for every library](https://github.com/jtrefry/rattle-framework/blob/main/AGENTS.md).
-- This library is planned. Its place in the order of work, and its design, are in [the plan](https://github.com/jtrefry/rattle-framework/blob/main/docs/plan.md).
 - Its one job: records in files. Anything else belongs in another library.
 - It may be built on `rattle-store`, `rattle-json`, `rattle-base`, and nothing else.
-- When the first code lands, update `README.md`, and [the features](https://github.com/jtrefry/rattle-framework/blob/main/docs/features.md) in `rattle-framework`.
+- `src/pretend.rt` is a disk that forgets what was not made safe. A new step in a save must pass on it, with the program stopped before and after.
+- `scripts/test_crash.sh` kills a real program again and again. CI runs it.
+- `README.md` shows `examples/notes.rt`. CI fails if they differ.
+- A change is done when `bazel test //...` passes on Linux.

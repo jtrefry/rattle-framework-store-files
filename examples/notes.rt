@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: MIT
+
+//! Counts how often it has run, in the folder `data`.
+
+#![dialect(Rust)]
+#![never_panics]
+
+use std::io;
+use std::path::Path;
+use std::process::ExitCode;
+
+use store::{Folder, Store};
+use store_files::Files;
+
+fn run() -> io::Result<i64> {
+    let store = Store::new(Files::open(Path::new("data"))?);
+    let runs = Folder::root().folder("counts")?.key("runs")?;
+    store.change(|change| {
+        let next = change.get::<i64>(&runs)?.unwrap_or(0).saturating_add(1);
+        change.put(&runs, &next)?;
+        Ok(next)
+    })
+}
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(count) => {
+            base::print(&format!("run {count}\n"));
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            base::log(&format!("{error}"));
+            ExitCode::FAILURE
+        }
+    }
+}

@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: MIT
+
+//! `crash write DIR` saves four records at a time without end, and prints each
+//! save that was answered. `crash look DIR` says whether the four are the same.
+//! `scripts/test_crash.sh` kills the one and then runs the other.
+
+#![dialect(Rust)]
+#![never_panics]
+
+use std::io;
+use std::path::Path;
+use std::process::ExitCode;
+
+use base::print;
+use store::{Folder, Key, Store};
+use store_files::Files;
+
+fn keys() -> io::Result<Vec<Key>> {
+    let root = Folder::root();
+    Ok(vec![root.key("a")?, root.folder("f")?.key("b")?, root.folder("f")?.folder("g")?.key("c")?, root.key("d")?])
+}
+
+fn step(store: &Store<Files>) -> io::Result<i64> {
+    let keys = keys()?;
+    store.change(|change| {
+        let mut next = 0i64;
+        for key in keys.iter() {
+            next = change.get::<i64>(key)?.unwrap_or(0).saturating_add(1);
+            change.put(key, &next)?;
+        }
+        Ok(next)
+    })
+}
+
+fn work(what: &str, root: &str) -> io::Result<()> {
+    let store = Store::new(Files::open(Path::new(root))?);
+    match what {
+        "write" => loop {
+            let now = step(&store)?;
+            print(&format!("{now}\n"));
+        },
+        _ => {
+            let mut seen = Vec::new();
+            for key in keys()?.iter() {
+                seen.push(store.get::<i64>(key)?.unwrap_or(0));
+            }
+            let same = seen.windows(2).all(|pair| pair.first() == pair.last());
+            print(&format!("{} {}\n", if same { "whole" } else { "HALF" }, seen.first().copied().unwrap_or(0)));
+            Ok(())
+        }
+    }
+}
+
+fn main() -> ExitCode {
+    let mut words = std::env::args_os().skip(1).map(|word| word.into_string().unwrap_or_default());
+    let what = words.next().unwrap_or_default();
+    let root = words.next().unwrap_or_default();
+    match work(&what, &root) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(_) => ExitCode::FAILURE,
+    }
+}
