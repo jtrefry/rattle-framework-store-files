@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: MIT
+
+load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "store_files",
+    const_eval = True,
+    # A test that fails has to panic. The library itself may not.
+    unproved_tests = [
+        "pretend",
+        "tests",
+    ],
+    deps = [
+        "@rattle//library/std",
+        "@rattle_base//:base",
+        "@rattle_json//:json",
+        "@rattle_store//:store",
+    ],
+)
+
+rattle_test(
+    name = "store_files_test",
+    size = "small",
+    const_eval = True,
+    crate = ":store_files",
+    # Only the test modules above go unproved. `:store_files` is proved in full.
+    proved = False,
+)
+
+# The program in README.md.
+rattle_binary(
+    name = "notes",
+    const_eval = True,
+    root = "examples/notes.rt",
+    srcs = ["examples/notes.rt"],
+    deps = [
+        ":store_files",
+        "@rattle//library/std",
+        "@rattle_base//:base",
+        "@rattle_store//:store",
+    ],
+)
+
+# What scripts/test_crash.sh kills.
+rattle_binary(
+    name = "crash",
+    const_eval = True,
+    root = "tests/crash.rt",
+    srcs = ["tests/crash.rt"],
+    deps = [
+        ":store_files",
+        "@rattle//library/std",
+        "@rattle_base//:base",
+        "@rattle_store//:store",
+    ],
+)

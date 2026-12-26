@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: MIT
+
+//! The little that the store needs from a disk, so that a test can pretend one.
+
+use std::fs::{self, File};
+use std::io::{self, Write};
+use std::path::PathBuf;
+
+/// Paths are below one folder, with `/` between. `""` is that folder.
+pub trait Disk {
+    fn read(&self, path: &str) -> io::Result<Option<String>>;
+
+    /// The files and folders in a folder: nothing if there is no such folder.
+    fn names(&self, folder: &str) -> io::Result<Vec<String>>;
+
+    /// Make or replace a file, with its content safe from a power cut. Its
+    /// name is only safe after [`Disk::keep_names`].
+    fn write(&self, path: &str, text: &str) -> io::Result<()>;
+
+    fn rename(&self, from: &str, to: &str) -> io::Result<()>;
+
+    /// Remove a file, if it is there.
+    fn remove(&self, path: &str) -> io::Result<()>;
+
+    /// Make a folder in one that exists, if it is not there.
+    fn make_folder(&self, folder: &str) -> io::Result<()>;
+
+    /// Make every name in `folder`, new, moved or removed, safe from a power
+    /// cut.
+    fn keep_names(&self, folder: &str) -> io::Result<()>;
+}
+
+/// A folder of the computer's own disk.
+pub struct RealDisk(pub PathBuf);
+
+fn unless_missing(done: io::Result<()>) -> io::Result<()> {
+    match done {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        other => other,
+    }
+}
+
+impl Disk for RealDisk {
+    fn read(&self, path: &str) -> io::Result<Option<String>> {
+        match fs::read_to_string(self.0.join(path)) {
+            Ok(text) => Ok(Some(text)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    fn names(&self, folder: &str) -> io::Result<Vec<String>> {
+        let mut names = Vec::new();
+        let entries = match fs::read_dir(self.0.join(folder)) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(names),
+            Err(error) => return Err(error),
+        };
+        for entry in entries {
+            if let Some(name) = entry?.file_name().to_str() {
+                names.push(name.to_string());
+            }
+        }
+        Ok(names)
+    }
+
+    fn write(&self, path: &str, text: &str) -> io::Result<()> {
+        let mut file = File::create(self.0.join(path))?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()
+    }
+
+    fn rename(&self, from: &str, to: &str) -> io::Result<()> {
+        fs::rename(self.0.join(from), self.0.join(to))
+    }
+
+    fn remove(&self, path: &str) -> io::Result<()> {
+        unless_missing(fs::remove_file(self.0.join(path)))
+    }
+
+    fn make_folder(&self, folder: &str) -> io::Result<()> {
+        match fs::create_dir(self.0.join(folder)) {
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(()),
+            other => other,
+        }
+    }
+
+    fn keep_names(&self, folder: &str) -> io::Result<()> {
+        File::open(self.0.join(folder))?.sync_all()
+    }
+}

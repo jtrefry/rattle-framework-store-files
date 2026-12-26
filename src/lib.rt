@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: MIT
+
+//! Keeps the records of a `rattle-store` in files.
+//!
+//! ```rust
+//! let store = Store::new(Files::open(Path::new("data"))?);
+//! ```
+//!
+//! A save of several records is all there after a crash or a power cut, or not
+//! at all, and one that was answered is there. [`Disk`] is what it asks of a
+//! disk, so that a test can pretend one that loses power.
+//!
+//! The whole library is proved not to panic.
+
+#![dialect(Rust)]
+#![never_panics]
+
+mod disk;
+mod files;
+
+pub use disk::{Disk, RealDisk};
+pub use files::Files;
+
+#[cfg(test)]
+mod pretend;
+#[cfg(test)]
+mod tests;

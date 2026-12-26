@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: MIT
+
+//! A disk that forgets what was not made safe, and a program that can die at
+//! any step.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::io;
+use std::sync::Arc;
+
+use base::Mutex;
+
+use crate::disk::Disk;
+
+#[derive(Clone)]
+enum Step {
+    Make(String, String),
+    Move(String, String, String),
+    Remove(String),
+    Folder(String),
+}
+
+#[derive(Clone, Default)]
+pub struct State {
+    pub files: BTreeMap<String, String>,
+    folders: BTreeSet<String>,
+    safe_files: BTreeMap<String, String>,
+    safe_folders: BTreeSet<String>,
+    waiting: Vec<Step>,
+    pub steps: usize,
+    pub dies_at: Option<usize>,
+}
+
+#[derive(Clone, Default)]
+pub struct Pretend(pub Arc<Mutex<State>>);
+
+fn folder_of(path: &str) -> &str {
+    path.rsplit_once('/').map_or("", |(folder, _)| folder)
+}
+
+fn apply(step: &Step, files: &mut BTreeMap<String, String>, folders: &mut BTreeSet<String>) {
+    match step {
+        Step::Make(path, text) => {
+            files.insert(path.clone(), text.clone());
+        }
+        Step::Move(from, to, text) => {
+            files.remove(from);
+            files.insert(to.clone(), text.clone());
+        }
+        Step::Remove(path) => {
+            files.remove(path);
+        }
+        Step::Folder(path) => {
+            folders.insert(path.clone());
+        }
+    }
+}
+
+impl State {
+    fn step(&mut self) -> io::Result<()> {
+        if self.dies_at.is_some_and(|last| self.steps >= last) {
+            return Err(io::Error::new(io::ErrorKind::Other, "the program is dead"));
+        }
+        self.steps += 1;
+        Ok(())
+    }
+
+    fn act(&mut self, step: Step) {
+        apply(&step, &mut self.files, &mut self.folders);
+        self.waiting.push(step);
+    }
+
+    pub fn waiting(&self) -> usize {
+        self.waiting.len()
+    }
+}
+
+impl Pretend {
+    /// The same disk after the program died, or after a power cut too. Of the
+    /// steps not yet safe, a cut keeps those in `kept`, one bit for each.
+    pub fn after(&self, cut: bool, kept: u32) -> Pretend {
+        let mut state = self.0.lock().clone();
+        state.dies_at = None;
+        state.steps = 0;
+        if cut {
+            let (mut files, mut folders) = (state.safe_files.clone(), state.safe_folders.clone());
+            for (index, step) in state.waiting.iter().enumerate() {
+                if kept >> (index % 32) & 1 == 1 {
+                    apply(step, &mut files, &mut folders);
+                }
+            }
+            files.retain(|path, _| {
+                let mut folder = folder_of(path);
+                while !folder.is_empty() {
+                    if !folders.contains(folder) {
+                        return false;
+                    }
+                    folder = folder_of(folder);
+                }
+                true
+            });
+            state = State { files: files.clone(), folders: folders.clone(), safe_files: files, safe_folders: folders, ..State::default() };
+        }
+        Pretend(Arc::new(Mutex::new(state)))
+    }
+}
+
+impl Disk for Pretend {
+    fn read(&self, path: &str) -> io::Result<Option<String>> {
+        Ok(self.0.lock().files.get(path).cloned())
+    }
+
+    fn names(&self, folder: &str) -> io::Result<Vec<String>> {
+        let folder = folder.trim_end_matches('/');
+        let state = self.0.lock();
+        let all = state.files.keys().chain(state.folders.iter());
+        Ok(all.filter(|path| folder_of(path) == folder).map(|path| path.rsplit('/').next().unwrap().to_string()).collect())
+    }
+
+    fn write(&self, path: &str, text: &str) -> io::Result<()> {
+        let mut state = self.0.lock();
+        state.step()?;
+        assert!(folder_of(path).is_empty() || state.folders.contains(folder_of(path)), "no folder for {path}");
+        state.act(Step::Make(path.to_string(), text.to_string()));
+        Ok(())
+    }
+
+    fn rename(&self, from: &str, to: &str) -> io::Result<()> {
+        let mut state = self.0.lock();
+        state.step()?;
+        let text = state.files.get(from).cloned().unwrap();
+        state.act(Step::Move(from.to_string(), to.to_string(), text));
+        Ok(())
+    }
+
+    fn remove(&self, path: &str) -> io::Result<()> {
+        let mut state = self.0.lock();
+        state.step()?;
+        state.act(Step::Remove(path.to_string()));
+        Ok(())
+    }
+
+    fn make_folder(&self, folder: &str) -> io::Result<()> {
+        let mut state = self.0.lock();
+        state.step()?;
+        if !state.folders.contains(folder) {
+            state.act(Step::Folder(folder.to_string()));
+        }
+        Ok(())
+    }
+
+    fn keep_names(&self, folder: &str) -> io::Result<()> {
+        let mut state = self.0.lock();
+        state.step()?;
+        let folder = folder.trim_end_matches('/');
+        let waiting = std::mem::take(&mut state.waiting);
+        for step in waiting {
+            let path = match &step {
+                Step::Make(path, _) | Step::Move(_, path, _) | Step::Remove(path) | Step::Folder(path) => path,
+            };
+            if folder_of(path) == folder {
+                let State { safe_files, safe_folders, .. } = &mut *state;
+                apply(&step, safe_files, safe_folders);
+            } else {
+                state.waiting.push(step);
+            }
+        }
+        Ok(())
+    }
+}
