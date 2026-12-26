@@ -6,9 +6,10 @@
 //! let store = Store::new(Files::open(Path::new("data"))?);
 //! ```
 //!
-//! A save of several records is all there after a crash or a power cut, or not
-//! at all, and one that was answered is there. [`Disk`] is what it asks of a
-//! disk, so that a test can pretend one that loses power.
+//! After a crash or a power cut, a save of several records is either complete
+//! or did not happen, and nothing that was saved is lost. [`Disk`] is the trait
+//! for everything that this library does with a disk. A test can use it to
+//! pretend that the power goes out.
 //!
 //! The whole library is proved not to panic.
 
