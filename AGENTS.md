@@ -5,6 +5,6 @@
 - Its one job: records in files. Anything else belongs in another library.
 - It may be built on `rattle-framework-store`, `rattle-framework-json`, `rattle-framework-base`, and nothing else.
 - `src/pretend.rt` is a disk that forgets what was not made safe. A new step in a save must pass on it, with the program stopped before and after.
-- `scripts/test_crash.sh` kills a real program again and again. CI runs it.
+- `scripts/test_crash.sh` kills a real program again and again. `scripts/check_sync.py` watches the same program with `strace`, and checks that each save is on the disk before it is answered. CI runs both.
 - `README.md` shows `examples/notes.rt`. CI fails if they differ.
 - A change is done when `bazel test //...` passes on Linux.

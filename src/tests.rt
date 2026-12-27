@@ -141,6 +141,45 @@ fn a_save_that_fails_in_a_running_program_is_finished_first() {
     }
 }
 
+/// Whatever the program does first after a save broke off, it sees all of that
+/// save or none of it.
+#[test]
+fn a_broken_save_is_finished_before_anything_else() {
+    let some = |text: &str| Some(text.to_string());
+    let mut half = 0;
+    for dies_at in 0..60 {
+        for next in 0..3 {
+            let disk = Pretend::default();
+            let files = Files::on(disk.clone()).unwrap();
+            files.save(&[], &[(key("a"), some("1")), (key("b"), some("1"))]).unwrap();
+            disk.0.lock().steps = 0;
+            disk.0.lock().dies_at = Some(dies_at);
+            let saved = files.save(&[], &[(key("a"), some("2")), (key("b"), some("2"))]);
+            disk.0.lock().dies_at = None;
+            let on_disk = |name: &str| disk.0.lock().files.get(name).cloned();
+            half += usize::from(on_disk("a") != on_disk("b"));
+            let text = match next {
+                0 => files.load(&key("b")).unwrap().unwrap(),
+                1 => {
+                    let all = files.list(&Folder::root(), "", 9).unwrap();
+                    assert_eq!(all.len(), 2);
+                    assert_eq!(all[0].1, all[1].1, "failed at {dies_at}: half a save");
+                    all[0].1.clone()
+                }
+                _ => {
+                    // It read the old record, so it is told if there is a new one.
+                    let done = files.save(&[(key("b"), some("1"))], &[(key("c"), some("3"))]).unwrap();
+                    assert_eq!(files.load(&key("c")).unwrap().is_some(), done);
+                    if done { "1".to_string() } else { "2".to_string() }
+                }
+            };
+            assert!(text == "2" || (saved.is_err() && text == "1"), "failed at {dies_at}, then {next}: {text}");
+            assert_eq!(files.load(&key("a")).unwrap(), Some(text));
+        }
+    }
+    assert!(half > 0, "no save broke off in the middle");
+}
+
 #[test]
 fn files_do_what_storage_must() {
     let space = Folder::root().folder("t").unwrap();

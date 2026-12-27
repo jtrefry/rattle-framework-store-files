@@ -94,7 +94,7 @@ impl Files {
     /// Open or make the folder `root`. While another program has it open, this
     /// is an error of the kind [`WouldBlock`](io::ErrorKind::WouldBlock).
     pub fn open(root: &Path) -> io::Result<Files> {
-        fs::create_dir_all(root)?;
+        make_root(root)?;
         let lock = File::create(root.join(LOCK))?;
         match lock.try_lock() {
             Ok(()) => {}
@@ -107,6 +107,28 @@ impl Files {
         files._lock = Some(lock);
         Ok(files)
     }
+}
+
+/// Create the folder for the records, and those above it, if they are missing.
+/// The name of a new folder is in the one above, which has to be safe from a
+/// power cut before any record in it is.
+fn make_root(root: &Path) -> io::Result<()> {
+    let mut new = Vec::new();
+    for folder in root.ancestors() {
+        if folder.as_os_str().is_empty() || folder.is_dir() {
+            break;
+        }
+        new.push(folder);
+    }
+    fs::create_dir_all(root)?;
+    for folder in new.iter() {
+        match folder.parent() {
+            Some(above) if !above.as_os_str().is_empty() => File::open(above)?.sync_all()?,
+            // `data` is in the folder that the program runs in.
+            _ => File::open(".")?.sync_all()?,
+        }
+    }
+    Ok(())
 }
 
 impl<D: Disk> Files<D> {
