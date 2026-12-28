@@ -139,10 +139,15 @@ impl<D: Disk> Files<D> {
         Ok(files)
     }
 
-    /// Finish what was cut short, and make all that can be read here safe from
-    /// a power cut before anybody reads it.
+    /// Make all that can be read here safe from a power cut before anybody
+    /// reads it, and finish what was cut short.
+    ///
+    /// The program before may have stopped between a step and what makes that
+    /// step safe. If the power is cut while the save is finished here, a plan
+    /// whose name was not safe could be lost after some of its records were
+    /// written, or a record that it had removed could come back. So every name
+    /// is made safe first.
     fn recover(&self) -> io::Result<()> {
-        self.finish()?;
         let mut folders = vec![String::new()];
         while let Some(folder) = folders.pop() {
             self.disk.keep_names(&folder)?;
@@ -152,7 +157,7 @@ impl<D: Disk> Files<D> {
                 }
             }
         }
-        Ok(())
+        self.finish()
     }
 
     /// Finish the save that [`PLAN`] holds, if there is one.

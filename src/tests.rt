@@ -124,6 +124,40 @@ fn an_old_plan_never_comes_back() {
     println!("{tried} power cuts after a restart");
 }
 
+/// The program dies during a save, the next one dies while it finishes that
+/// save, and then the power is cut.
+#[test]
+fn a_second_stop_while_a_save_is_finished_leaves_no_half() {
+    let whole = Pretend::default();
+    run(&whole, 0);
+    let steps = whole.0.lock().steps;
+    let states = states();
+    let mut tried = 0;
+    for dies_at in 0..=steps {
+        let first = Pretend::default();
+        first.0.lock().dies_at = Some(dies_at);
+        let confirmed = run(&first, 0);
+        let whole_start = first.after(false, 0);
+        Files::on(whole_start.clone()).unwrap();
+        let start = whole_start.0.lock().steps;
+        for stops_at in 0..=start {
+            let second = first.after(false, 0);
+            second.0.lock().dies_at = Some(stops_at);
+            assert_eq!(Files::on(second.clone()).is_ok(), stops_at == start);
+            let mixes = 1u32 << second.0.lock().waiting().min(12);
+            for kept in 0..mixes {
+                let now = records(&Files::on(second.after(true, kept)).unwrap());
+                assert!(
+                    now == states[confirmed] || Some(&now) == states.get(confirmed + 1),
+                    "died at {dies_at}, then at {stops_at}, kept {kept:b}: {now:?} after {confirmed}"
+                );
+                tried += 1;
+            }
+        }
+    }
+    println!("{tried} power cuts after two stops");
+}
+
 #[test]
 fn a_save_that_fails_in_a_running_program_is_finished_first() {
     let states = states();
