@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="#the-design">The design</a> · <a href="#an-example">Example</a> · <a href="#what-is-included">What is included</a> · <a href="#add-it-to-your-app">Add it to your app</a> · <a href="https://github.com/jtrefry/rattle-framework">All libraries</a>
+  <a href="#the-design">The design</a> · <a href="#an-example">Example</a> · <a href="#what-is-included">What is included</a> · <a href="#how-do-i-add-this-library-to-my-app">How do I add this library to my app?</a> · <a href="https://github.com/jtrefry/rattle-framework">All libraries</a>
 </p>
 
 ## The design
@@ -92,7 +92,7 @@ We test this in two ways. One test stops a pretend program at every step and rem
 - **To make a backup,** stop the program and copy the folder.
 - The record `notes/ana/1` is the file `notes+/ana+/1`.
 
-## Add it to your app
+## How do I add this library to my app?
 
 There are two ways to add this library. If you created your app with [rattle-framework](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md), the script adds the library for you. If you set up the app by hand, you name the module and the folder yourself.
 
