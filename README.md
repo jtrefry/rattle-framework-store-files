@@ -94,15 +94,17 @@ We test this in two ways. One test stops a pretend program at every step and rem
 
 ## Add it to your app
 
-If you created your app with [rattle-framework](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md), run this in the app's folder:
+There are two ways to add this library. If you created your app with [rattle-framework](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md), the script adds the library for you. If you set up the app by hand, you name the module and the folder yourself.
+
+If you created the app with that script, run this in the app's folder:
 
 ```sh
 python3 libs/rattle-framework/scripts/app.py add store-files
 ```
 
-It also adds any other libraries that this one needs.
+The script also adds any other libraries that this one needs.
 
-If you set up your app by hand, add this to `MODULE.bazel`, and add `@rattle_framework_store_files//:store_files` to the `deps` in `BUILD.bazel`:
+If you set up your app by hand, clone this library next to the others. Then add this to `MODULE.bazel`, and add `@rattle_framework_store_files//:store_files` to the `deps` in `BUILD.bazel`:
 
 ```
 bazel_dep(name = "rattle_framework_store_files")
@@ -112,7 +114,9 @@ local_path_override(
 )
 ```
 
-For the shared registry and clone instructions, see [Start an app](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md). This library's module is `rattle_framework_store_files`. Add entries for `rattle-framework-base`, `rattle-framework-json` and `rattle-framework-store` in the same way.
+The Bazel module for this library is `rattle_framework_store_files`. This library also needs `rattle-framework-base`, `rattle-framework-json`, and `rattle-framework-store`, so a hand-built app needs those folders as well. Add each of those libraries in the same way.
+
+[Start an app](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md) has the shared instructions for cloning a library and for using the community registry.
 
 ## See it in a real game
 
