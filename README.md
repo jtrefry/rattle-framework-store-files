@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="#the-design">The design</a> · <a href="#an-example">Example</a> · <a href="#what-is-included">What is included</a> · <a href="#add-it-to-your-app">Add it to your app</a> · <a href="https://github.com/jtrefry/rattle-framework">All libraries</a>
+  <a href="#the-design">The design</a> · <a href="#an-example">Example</a> · <a href="#what-is-included">What is included</a> · <a href="#how-do-i-add-this-library-to-my-app">How do I add this library to my app?</a> · <a href="https://github.com/jtrefry/rattle-framework">All libraries</a>
 </p>
 
 ## The design
@@ -92,17 +92,19 @@ We test this in two ways. One test stops a pretend program at every step and rem
 - **To make a backup,** stop the program and copy the folder.
 - The record `notes/ana/1` is the file `notes+/ana+/1`.
 
-## Add it to your app
+## How do I add this library to my app?
 
-If you created your app with [rattle-framework](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md), run this in the app's folder:
+There are two ways to add this library. If you created your app with [rattle-framework](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md), the script adds the library for you. If you set up the app by hand, you name the module and the folder yourself.
+
+If you created the app with that script, run this in the app's folder:
 
 ```sh
 python3 libs/rattle-framework/scripts/app.py add store-files
 ```
 
-It also adds any other libraries that this one needs.
+The script also adds any other libraries that this one needs.
 
-If you set up your app by hand, add this to `MODULE.bazel`, and add `@rattle_framework_store_files//:store_files` to the `deps` in `BUILD.bazel`:
+If you set up your app by hand, clone this library next to the others. Then add this to `MODULE.bazel`, and add `@rattle_framework_store_files//:store_files` to the `deps` in `BUILD.bazel`:
 
 ```
 bazel_dep(name = "rattle_framework_store_files")
@@ -112,7 +114,9 @@ local_path_override(
 )
 ```
 
-Rattle does not have a package registry yet, so your app has to list the folder of every library it uses. Add entries for `rattle-framework-base`, `rattle-framework-json` and `rattle-framework-store` in the same way.
+The Bazel module for this library is `rattle_framework_store_files`. This library also needs `rattle-framework-base`, `rattle-framework-json`, and `rattle-framework-store`, so a hand-built app needs those folders as well. Add each of those libraries in the same way.
+
+[Start an app](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md) has the shared instructions for cloning a library and for using the community registry.
 
 ## See it in a real game
 
