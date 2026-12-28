@@ -5,7 +5,7 @@
 <h1 align="center">rattle-framework-store-files</h1>
 
 <p align="center">
-  <b>Keeps the data of your <a href="https://github.com/anthropics/rattle">Rattle</a> app in plain files, even through a crash or a power cut.</b>
+  <b>This library keeps the data of your <a href="https://github.com/anthropics/rattle">Rattle</a> app in plain files, even through a crash or a power cut.</b>
 </p>
 
 <p align="center">
@@ -16,24 +16,24 @@
 </p>
 
 <p align="center">
-  <a href="#the-design">The design</a> · <a href="#an-example">Example</a> · <a href="#what-is-included">What is included</a> · <a href="#add-it-to-your-app">Add it to your app</a> · <a href="https://github.com/jtrefry/rattle-framework">All libraries</a>
+  <a href="#how-does-this-library-store-records">How records are stored</a> · <a href="#how-do-i-use-it-in-a-program">Example</a> · <a href="#what-can-my-app-call">What you can call</a> · <a href="#how-do-i-add-this-library-to-my-app">Add it to your app</a> · <a href="https://github.com/jtrefry/rattle-framework">All libraries</a>
 </p>
 
-## The design
+## How does this library store records?
 
-Each record is one JSON file in a folder on your server. Your app reads and writes them through [rattle-framework-store](https://github.com/jtrefry/rattle-framework-store), and this library makes sure that the files are always complete and up to date.
+Each record is one JSON file in a folder on your server. Your app reads and writes those records through [rattle-framework-store](https://github.com/jtrefry/rattle-framework-store). This library makes sure that the files stay complete and up to date.
 
-**Building an app?** Start with a framework: [rattle-framework-web](https://github.com/jtrefry/rattle-framework-web) for websites, or [rattle-framework-api](https://github.com/jtrefry/rattle-framework-api) for JSON APIs. You can add this library to either one.
+If you are building an app, start with a framework: [rattle-framework-web](https://github.com/jtrefry/rattle-framework-web) for websites, or [rattle-framework-api](https://github.com/jtrefry/rattle-framework-api) for JSON APIs. You can add this library to either one.
 
-## Why it is built this way
+## Why keep records in files?
 
-Many apps run on one server and do not need a database. Files are simpler: there is nothing to install, you can open them in a text editor, and a backup is a copy of the folder.
+Many apps run on one server and do not need a database. Files are simpler. There is nothing to install, you can open a record in a text editor, and a backup is a copy of the folder.
 
 The hard part is that a server can lose power at any moment, even in the middle of a save. This library is careful about that, so your app does not have to be.
 
-## An example
+## How do I use it in a program?
 
-This program counts how many times it has run.
+This program counts how many times it has run. It opens a folder named `data`, reads the current count, and writes the next count in one change. The first time it prints `run 1`, and the second time it prints `run 2`.
 
 ```rust
 #![dialect(Rust)]
@@ -70,37 +70,40 @@ fn main() -> ExitCode {
 }
 ```
 
-The first time it prints `run 1`, and the second time `run 2`. CI builds this program on every change, and the compiler proves that it cannot panic.
+CI builds this program on every change, and the compiler proves that it cannot panic.
 
-## What is included
+## What can my app call?
 
 | Name | What it does |
 |---|---|
-| `Files::open(folder)` | Opens a folder of records, and creates it if it does not exist |
-| `Disk`, `Files::on` | Lets a test use a pretend disk that can fail |
+| `Files::open(folder)` | Opens a folder of records, and creates the folder if it does not exist. |
+| `Disk`, `Files::on` | Lets a test use a pretend disk that can fail. |
 
-## What happens if the server crashes
+## What happens if the server crashes?
 
-- **Nothing that was saved is lost.** When a save succeeds, the data is already on the disk.
-- **A save is never half finished.** When a save changes several records, the library first writes a plan of the whole save. If the server crashes, the next start reads the plan and completes the save.
+When a save succeeds, the data is already on the disk, so nothing that was saved is lost. When a save changes several records, the library first writes a plan of the whole save. If the server crashes, the next start reads the plan and completes the save. A save is never left half finished.
 
-We test this in two ways. One test stops a pretend program at every step and removes whatever the disk had not finished writing, 320 cases in all. Another kills a real program 100 times while it is saving. No saved data was lost in either one.
+We test this in two ways. One test stops a pretend program at every step and removes whatever the disk had not finished writing, 320 cases in all. Another test kills a real program 100 times while it is saving. No saved data was lost in either test.
 
-## Good to know
+## What else should I know?
 
-- **Only one program can use a folder at a time.** A second one gets an error when it tries to open it.
-- **To make a backup,** stop the program and copy the folder.
-- The record `notes/ana/1` is the file `notes+/ana+/1`.
+Only one program can use a folder at a time. A second program gets an error when it tries to open that folder.
 
-## Add it to your app
+To make a backup, stop the program and copy the folder.
 
-If you created your app with [rattle-framework](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md), run this in the app's folder:
+The record `notes/ana/1` is stored as the file `notes+/ana+/1`.
+
+## How do I add this library to my app?
+
+### Why is there a script?
+
+If you created your app with [rattle-framework](https://github.com/jtrefry/rattle-framework/blob/main/docs/start.md), the script adds this library and any other libraries that this one needs. Run this command in the app's folder:
 
 ```sh
 python3 libs/rattle-framework/scripts/app.py add store-files
 ```
 
-It also adds any other libraries that this one needs.
+### How do I add it by hand?
 
 If you set up your app by hand, add this to `MODULE.bazel`, and add `@rattle_framework_store_files//:store_files` to the `deps` in `BUILD.bazel`:
 
@@ -112,7 +115,7 @@ local_path_override(
 )
 ```
 
-Rattle does not have a package registry yet, so your app has to list the folder of every library it uses. Add entries for `rattle-framework-base`, `rattle-framework-json` and `rattle-framework-store` in the same way.
+Rattle does not have a package registry yet, so your app has to list the folder of every library it uses. Add entries for `rattle-framework-base`, `rattle-framework-json`, and `rattle-framework-store` in the same way.
 
 ## See it in a real game
 
@@ -120,18 +123,20 @@ Rattle does not have a package registry yet, so your app has to list the folder 
 
 **[Play Rattle Trail now](https://rattletrail.com)**, free in your browser. It is a multiplayer 3D game, and the showcase for the whole family. The game keeps its records in files with this library. The [game's code](https://github.com/jtrefry/rattle-trail) is open too.
 
-## Before you use it in production
+## Can I use this library in production?
 
-- **Rattle is a research preview.** Anthropic says that it has not been security audited and should not be used in production. The same is true of this library.
-- **Know what the proof covers.** The compiler proves that this library is memory safe and can never panic. It does not prove that the library does the right thing. We use tests for that. [Rattle's threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md) explains what the proofs assume.
-- **Running out of memory** still stops the program.
+Rattle is a research preview. Anthropic says that it has not been security audited and should not be used in production. The same is true of this library.
 
-## More
+The compiler proves that this library is memory safe and can never panic. It does not prove that the library does the right thing. We use tests for that. [Rattle's threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md) explains what the proofs assume.
+
+Running out of memory still stops the program.
+
+## Where can I read more?
 
 This is one of the small libraries that make up [rattle-framework](https://github.com/jtrefry/rattle-framework). Its documentation explains [the goals](https://github.com/jtrefry/rattle-framework/blob/main/docs/goals.md), [how the libraries fit together](https://github.com/jtrefry/rattle-framework/blob/main/docs/dependencies.md), and [every feature you can use today](https://github.com/jtrefry/rattle-framework/blob/main/docs/features.md).
 
 To work on this library, start with [AGENTS.md](AGENTS.md). Run the tests with `bazel test //...` on x86-64 Linux.
 
-The snake at the top is Sunmeadow. It was drawn with the tools of [Rattle Trail](https://github.com/jtrefry/rattle-trail), and is not in the game yet.
+The snake at the top is Sunmeadow. It was drawn with the tools of [Rattle Trail](https://github.com/jtrefry/rattle-trail), and it is not in the game yet.
 
-MIT License. See [LICENSE](LICENSE). An independent project, not affiliated with Anthropic.
+This library uses the MIT License. See [LICENSE](LICENSE). It is an independent project, and it is not affiliated with Anthropic.
