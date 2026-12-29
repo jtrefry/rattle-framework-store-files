@@ -91,6 +91,7 @@ We test this in two ways. One test stops a pretend program at every step and rem
 - **Only one program can use a folder at a time.** A second one gets an error when it tries to open it.
 - **To make a backup,** stop the program and copy the folder.
 - The record `notes/ana/1` is the file `notes+/ana+/1`.
+- **A damaged file does not hide the others.** If a file is not even UTF-8 text, its record is the text `not UTF-8: ` and then what is in the file, with a byte such as 255 written as `\xff`. Reading it as one of your types is an error, like any text that is not JSON.
 
 ## How do I add this library to my app?
 
