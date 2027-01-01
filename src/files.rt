@@ -18,6 +18,7 @@ use json::Value;
 use store::{Folder, Key, Storage};
 
 use crate::disk::{Disk, RealDisk};
+use crate::place::place;
 
 /// The writes of a save that has happened, but may not be finished.
 const PLAN: &str = "save.plan";
@@ -35,23 +36,6 @@ pub struct Files<D = RealDisk> {
 }
 
 type Writes = Vec<(String, Option<String>)>;
-
-/// The folders that a record is in, outermost first, and its file.
-fn place(path: &str) -> (Vec<String>, String) {
-    let mut folders = Vec::new();
-    let mut at = String::new();
-    let mut parts = path.split('/').peekable();
-    while let Some(part) = parts.next() {
-        at.push_str(part);
-        if parts.peek().is_none() {
-            break;
-        }
-        at.push('+');
-        folders.push(at.clone());
-        at.push('/');
-    }
-    (folders, at)
-}
 
 fn is_record(name: &str) -> bool {
     Folder::root().key(name).is_ok()

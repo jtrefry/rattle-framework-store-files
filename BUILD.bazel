@@ -7,6 +7,7 @@ rattle_library(
     const_eval = True,
     # A test that fails has to panic. The library itself may not.
     unproved_tests = [
+        "place-tests",
         "pretend",
         "tests",
     ],
@@ -31,7 +32,10 @@ rattle_test(
 rattle_binary(
     name = "notes",
     const_eval = True,
+    # What an app has: the files in proofs/ and specs/ are about this library.
+    proofs = ["//examples/common:proofs/Lib.antt"],
     root = "examples/notes.rt",
+    specs = [],
     srcs = ["examples/notes.rt"],
     deps = [
         ":store_files",
@@ -45,7 +49,10 @@ rattle_binary(
 rattle_binary(
     name = "crash",
     const_eval = True,
+    # What an app has: the files in proofs/ and specs/ are about this library.
+    proofs = ["//examples/common:proofs/Lib.antt"],
     root = "tests/crash.rt",
+    specs = [],
     srcs = ["tests/crash.rt"],
     deps = [
         ":store_files",

@@ -11,7 +11,7 @@ license = "MIT"
 repository = "https://github.com/jtrefry/rattle-framework-store-files"
 keywords = ["framework", "verified", "store", "files"]
 const_eval = true
-unproved_tests = ["pretend", "tests"]
+unproved_tests = ["place-tests", "pretend", "tests"]
 
 [toolchain]
 rattle = "0.1.0"

@@ -1,0 +1,11 @@
+-- SPDX-License-Identifier: MIT
+
+from Prim.Native.Nat use ℕ
+from native.Bool use eqb
+from std.Bool use true, false
+from std.List use List, [], ◌∷◌
+
+-- Where a record is kept: its path, with a `+` (43) before each `/` (47).
+abbrev pub in_files : List ℕ → List ℕ
+in_files [] = []
+in_files (byte ∷ rest) = elim (eqb byte 47) [ true ↦ 43 ∷ 47 ∷ in_files rest | false ↦ byte ∷ in_files rest ]

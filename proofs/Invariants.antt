@@ -1,0 +1,14 @@
+-- SPDX-License-Identifier: MIT
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Rattle.store_files.crate.given use place-place-given
+from Rattle.store_files.specs use in_files
+from std.List use ◌++◌
+from std.Path use ◌≡◌
+
+-- What is written so far, and what is still to come.
+abbrev pub place-place {𝓁} : place-place-given {𝓁, _}
+place-place = record {
+  loop-c = λ now. now.at ++ in_files now.c-iterator ≡ in_files now.path.now;
+}
