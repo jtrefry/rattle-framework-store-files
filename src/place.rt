@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: MIT
+
+//! Where a record is kept.
+
+/// The folders that a record is in, outermost first, and its file. A `+` goes
+/// before each `/`, and nothing else changes, so two records never share a file.
+pub fn place(path: &str) -> (Vec<String>, String)
+    ensures { result.1 ≡ specs.in_files path.now }
+{
+    let mut folders = Vec::new();
+    let mut at = String::new();
+    for c in path.chars() {
+        if c == '/' {
+            at.push('+');
+            folders.push(at.clone());
+        }
+        at.push(c);
+    }
+    (folders, at)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_folder_has_a_plus_and_the_outermost_comes_first() {
+        assert_eq!(place("a"), (vec![], "a".to_string()));
+        assert_eq!(place("notes/ana/1"), (vec!["notes+".to_string(), "notes+/ana+".to_string()], "notes+/ana+/1".to_string()));
+        assert_eq!(place(""), (vec![], String::new()));
+    }
+}

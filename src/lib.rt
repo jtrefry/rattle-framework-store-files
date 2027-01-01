@@ -18,6 +18,7 @@
 
 mod disk;
 mod files;
+mod place;
 
 pub use disk::{Disk, RealDisk};
 pub use files::Files;

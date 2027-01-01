@@ -1,0 +1,30 @@
+-- SPDX-License-Identifier: MIT
+
+-- `place` puts a `+` before each `/`, and changes nothing else.
+from RattleGenerated.Prelude use ThisTarget
+mod Places {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.core.specs.Text.Utf8 use encode
+from Rattle.store_files.specs use in_files
+use Rattle.store_files.crate.needs {𝓁} as needs
+from std.List use List, append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl, inr
+from std.Path use refl, ◌≡◌
+
+-- Every byte of another character is kept: none of them is 47.
+other : (c : ℕ) (rest : List ℕ) → ¬ (c ≡ 47) → in_files (encode c ++ rest) ≡ encode c ++ in_files rest
+other c rest differs = grind (differs)
+
+slash : (rest : List ℕ) → in_files (encode 47 ++ rest) ≡ 43 ∷ 47 ∷ in_files rest
+slash rest = refl
+
+pub place-place-loop-c-preserved : needs.place-place-loop-c-preserved-goal
+place-place-loop-c-preserved k =
+    elim k.if-c-eq47.branch [
+      | inl way ↦ grind (with_elements, append_assoc, slash k.borrow-next.new, way.at-is, way.if-c-eq47.is, k.in-Some.is)
+      | inr way ↦ grind (with_elements, append_assoc, other k.in-Some.field-0 k.borrow-next.new way.if-c-eq47.is, way.at-is, k.in-Some.is)
+    ]
+
+pub place-place-returns : needs.place-place-returns-goal
+place-place-returns k = grind (with_elements, append-nil k.loop-c.at, k.in-None.is)
