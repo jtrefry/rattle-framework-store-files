@@ -100,10 +100,10 @@ There are two ways to add this library. If you created your app with [rattle-fra
 If you created the app with that script, run this in the app's folder:
 
 ```sh
-python3 libs/rattle-framework/scripts/app.py add store-files
+python3 libs/rattle-framework/scripts/app.py add store store-files json
 ```
 
-The script also adds any other libraries that this one needs.
+The script also fetches any other libraries that these need. Your own code can use only the ones that you name, and it needs all three: `store` to read and write, `store_files` to open the folder, and `json` for your types.
 
 If you set up your app by hand, clone this library next to the others. Then add this to `MODULE.bazel`, and add `@rattle_framework_store_files//:store_files` to the `deps` in `BUILD.bazel`:
 
